@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "../../../../lib/admin/auth";
 import { getCampaignData } from "../../../../lib/campaign/google-sheets";
-import { appendVerifiedContribution } from "../../../../lib/campaign/google-sheets-write";
+import { appendVerifiedContribution, clearAllCampaignContributions, removeAllCampaignParticipants, removeCampaignParticipant } from "../../../../lib/campaign/google-sheets-write";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +61,41 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "Contribution could not be saved.";
     const status = message.includes("not configured") ? 503 : message.includes("missing headers") ? 409 : 502;
     console.error("Organizer contribution write failed", error instanceof Error ? error.name : "unknown error");
+    return NextResponse.json({ error: message }, { status });
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Request origin rejected." }, { status: 403 });
+  if (!await hasAdminSession()) return NextResponse.json({ error: "Organizer session required." }, { status: 401 });
+  let body: { action?: unknown; memberId?: unknown };
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  const action = typeof body.action === "string" ? body.action : "";
+
+  try {
+    if (action === "clear_contributions") {
+      const result = await clearAllCampaignContributions();
+      return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    }
+    if (action === "remove_all_participants") {
+      const result = await removeAllCampaignParticipants();
+      return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    }
+    if (action === "remove_participant") {
+      const memberId = typeof body.memberId === "string" ? body.memberId.trim() : "";
+      if (!memberId) return NextResponse.json({ error: "Select a participant to remove." }, { status: 400 });
+      const campaign = await getCampaignData(true);
+      if (campaign.status !== "online") return NextResponse.json({ error: "Campaign sheet data is unavailable." }, { status: 503 });
+      const participant = campaign.members.find(member => member.id === memberId && !member.isLeader);
+      if (!participant) return NextResponse.json({ error: "That participant is not in the active campaign roster." }, { status: 404 });
+      const result = await removeCampaignParticipant(memberId);
+      return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    }
+    return NextResponse.json({ error: "Choose a supported removal action." }, { status: 400 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Campaign records could not be removed.";
+    const status = message.includes("not configured") ? 503 : message.includes("missing") || message.includes("must include") ? 409 : 502;
+    console.error("Organizer campaign removal failed", error instanceof Error ? error.name : "unknown error");
     return NextResponse.json({ error: message }, { status });
   }
 }

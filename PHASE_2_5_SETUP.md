@@ -51,6 +51,8 @@ The website’s `/admin` and `/admin/login` routes provide a single organizer lo
 
 The organizer selects an allocated participant or a configured team leader and an active target from the campaign sheet, enters a positive contribution value, and records it as `VERIFIED`. The server derives the person’s team and the target’s type/name from sheet data; the browser cannot choose those attribution fields. The website appends only the verified contribution fields to the existing public `Contributions` sheet. Team leader contributions count toward both individual and team scores. No evidence or notes are collected by this manual-entry screen. The dashboard’s existing refresh behavior then updates target progress and scores.
 
+The admin console’s destructive-action area can remove one participant, remove all registered participants, or clear all contribution rows. Participant removal clears their personal fields from the public `Members` tab and removes contributions attributed to those participant IDs; it leaves a `REMOVED` tombstone so the private registration sync will not republish them. Private Form responses and private registration records are retained. Clearing all contributions deletes every data row from the public `Contributions` tab while preserving its header row. Each action requires an in-browser confirmation.
+
 ### Required server configuration
 
 Set these server-only environment variables in `.env.local` for local use and in the hosting provider’s secret settings for deployment:

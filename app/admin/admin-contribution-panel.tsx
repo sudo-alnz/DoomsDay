@@ -17,6 +17,9 @@ export default function AdminContributionPanel() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removalMessage, setRemovalMessage] = useState("");
+  const [removalError, setRemovalError] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -71,6 +74,33 @@ export default function AdminContributionPanel() {
     window.location.assign("/admin/login");
   }
 
+  async function removeRecords(action: "remove_participant" | "remove_all_participants" | "clear_contributions", member?: CampaignMember) {
+    const prompt = action === "remove_participant"
+      ? `Remove ${member?.name} from the public roster and permanently delete their contribution rows? The private registration response will remain unchanged.`
+      : action === "remove_all_participants"
+        ? "Remove every registered participant from the public roster and permanently delete their linked contribution rows? Team leaders and private registration responses will remain."
+        : "Permanently delete every row in the public Contributions sheet? This removes verified and unverified entries and cannot be undone from this console.";
+    if (!window.confirm(prompt)) return;
+    setRemoving(true);
+    setRemovalError("");
+    setRemovalMessage("");
+    try {
+      const response = await fetch("/api/admin/contributions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...(member ? { memberId: member.id } : {}) }),
+      });
+      const result = await response.json() as { error?: string; removed?: number; contributionsRemoved?: number };
+      if (response.status === 401) { window.location.assign("/admin/login"); return; }
+      if (!response.ok) throw new Error(result.error || "Campaign records could not be removed.");
+      if (action === "clear_contributions") setRemovalMessage(`${result.removed ?? 0} contribution row(s) removed.`);
+      else setRemovalMessage(`${result.removed ?? 0} participant(s) removed; ${result.contributionsRemoved ?? 0} linked contribution row(s) removed.`);
+      await refresh();
+    } catch (cause) {
+      setRemovalError(cause instanceof Error ? cause.message : "Campaign records could not be removed.");
+    } finally { setRemoving(false); }
+  }
+
   const selectedTarget = data?.targets.find(target => target.id === targetId);
   const selectedMember = data?.members.find(member => member.id === memberId);
   const normalizedSearch = memberSearch.trim().toLocaleLowerCase();
@@ -95,6 +125,17 @@ export default function AdminContributionPanel() {
         {error && <p className="admin-message admin-message-error" role="alert">{error}</p>}
         <button className="admin-primary-button" type="submit" disabled={saving || loading || !memberId}>{saving ? "SAVING VERIFIED ENTRY…" : "RECORD CONTRIBUTION"}</button>
       </form>}
+      {data && <section className="admin-removal-zone" aria-labelledby="admin-removal-title">
+        <div><p className="section-kicker">DESTRUCTIVE ACTIONS</p><h3 id="admin-removal-title">CAMPAIGN DATA RESET</h3><p>Participant removal clears their public profile and linked contributions. Private form responses stay in the private workbook. Clearing contributions deletes every contribution row but keeps the sheet headers.</p></div>
+        {removalMessage && <p className="admin-message admin-message-success" role="status">{removalMessage}</p>}
+        {removalError && <p className="admin-message admin-message-error" role="alert">{removalError}</p>}
+        <div className="admin-removal-actions">
+          <button type="button" className="admin-danger-button" disabled={removing || !selectedMember || selectedMember.isLeader} onClick={() => void removeRecords("remove_participant", selectedMember)}>REMOVE SELECTED PARTICIPANT</button>
+          <button type="button" className="admin-danger-button" disabled={removing || !data.members.some(member => !member.isLeader)} onClick={() => void removeRecords("remove_all_participants")}>REMOVE ALL PARTICIPANTS</button>
+          <button type="button" className="admin-danger-button" disabled={removing} onClick={() => void removeRecords("clear_contributions")}>CLEAR ALL CONTRIBUTIONS</button>
+        </div>
+        {removing && <p className="admin-field-hint" role="status">REMOVING CAMPAIGN RECORDS…</p>}
+      </section>}
       <p className="admin-footnote">The record is written to the campaign Contributions sheet. No proof notes or private evidence are collected by this page.</p>
     </section>
     <p className="admin-footer-note">AUTHORIZED ORGANIZER SESSION · AUTOMATIC SIGN-OUT AFTER 8 HOURS</p>

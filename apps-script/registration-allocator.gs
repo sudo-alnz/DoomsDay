@@ -246,10 +246,13 @@ function syncPublic_() {
   const dashboard = dashboardBook_();
   const publicMembers = ensureHeaders_(dashboard, 'Members', PUBLIC_MEMBER_HEADERS);
   const headers = headerMap_(publicMembers);
-  const eligible = members.filter(row => row.allocation_status === 'ALLOCATED');
+  const publicRows = rowsAsObjects_(publicMembers, PUBLIC_MEMBER_HEADERS);
+  // A public REMOVED marker is a tombstone: do not republish deleted profiles
+  // from the private registration workbook during the next roster sync.
+  const removedIds = new Set(publicRows.filter(row => row.allocation_status === 'REMOVED').map(row => row.member_id));
+  const eligible = members.filter(row => row.allocation_status === 'ALLOCATED' && !removedIds.has(row.member_id));
   const photos = new Map(eligible.map(row => [row.member_id, row.photo_consent === 'YES' && row.profile_photo_reference ? safePublishedPhotoUrl_(row.profile_photo_reference) : '']));
   // Upsert allocated registrations without clearing pre-existing campaign records.
-  const publicRows = rowsAsObjects_(publicMembers, PUBLIC_MEMBER_HEADERS);
   eligible.forEach(member => {
     const row = new Array(publicMembers.getLastColumn()).fill('');
     const values = { member_id:member.member_id, full_name:member.full_name, portfolio:member.portfolio, team_id:member.team_id, team_name:member.team_name, profile_photo_url:photos.get(member.member_id) || '', photo_consent:member.photo_consent, registration_timestamp:member.registration_timestamp, allocation_status:'ALLOCATED', allocation_timestamp:member.allocation_timestamp, member_name:member.full_name, active:'TRUE' };
@@ -260,7 +263,8 @@ function syncPublic_() {
     publicMembers.getRange(targetRow, 1, 1, row.length).setValues([row]);
   });
   const status = ensureHeaders_(dashboard, 'Registration Status', ['metric','value','updated_at']);
-  const counts = { total_registered:members.length, successfully_allocated:members.filter(m=>m.allocation_status==='ALLOCATED').length, pending_registrations:members.filter(m=>m.allocation_status==='PENDING').length, registrations_requiring_review:members.filter(m=>m.allocation_status==='MANUAL_REVIEW'||m.allocation_status==='ERROR').length };
+  const excludedRegistrations = members.filter(member => removedIds.has(member.member_id)).length;
+  const counts = { total_registered:members.length-excludedRegistrations, successfully_allocated:eligible.length, pending_registrations:members.filter(m=>m.allocation_status==='PENDING').length, registrations_requiring_review:members.filter(m=>m.allocation_status==='MANUAL_REVIEW'||m.allocation_status==='ERROR').length };
   status.clearContents(); status.getRange(1,1,1,3).setValues([['metric','value','updated_at']]);
   status.getRange(2,1,Object.keys(counts).length,3).setValues(Object.keys(counts).map(k=>[k,counts[k],new Date()]));
 }

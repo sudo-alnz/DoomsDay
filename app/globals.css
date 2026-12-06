@@ -224,6 +224,13 @@ h1 {
 .admin-member-results small,.admin-member-no-results,.admin-selected-member { color:#84958a; font:500 10px var(--poster-font); letter-spacing:.07em; }
 .admin-member-no-results { padding:12px 10px; }
 .admin-selected-member { margin:0; }
+.admin-removal-zone { display:grid; gap:14px; margin-top:30px; padding:20px; border:1px solid rgba(201,107,83,.35); background:linear-gradient(140deg,rgba(36,18,14,.52),rgba(9,12,10,.9)); }
+.admin-removal-zone h3 { margin:4px 0 8px; color:#f0dfd7; font:600 18px var(--poster-font); letter-spacing:.07em; }
+.admin-removal-zone>div:first-child>p:last-child { max-width:720px; margin:0; color:#a89891; font:400 12px/1.55 var(--poster-font); }
+.admin-removal-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.admin-danger-button { min-height:40px; border:1px solid rgba(214,119,88,.55); padding:9px 12px; background:rgba(62,25,19,.56); color:#f1c5b6; cursor:pointer; font:600 10px var(--poster-font); letter-spacing:.1em; }
+.admin-danger-button:hover:not(:disabled),.admin-danger-button:focus-visible { border-color:#f2987b; background:rgba(94,35,24,.74); }
+.admin-danger-button:disabled { opacity:.48; cursor:not-allowed; }
 .admin-primary-button,.admin-secondary-button,.admin-header-actions button { min-height:43px; border:1px solid rgba(103,215,124,.56); padding:10px 15px; background:linear-gradient(135deg,rgba(35,78,44,.95),rgba(13,36,20,.98)); color:#e8f5e9; cursor:pointer; font:600 11px var(--poster-font); letter-spacing:.13em; }
 .admin-primary-button:hover:not(:disabled),.admin-secondary-button:hover:not(:disabled),.admin-header-actions button:hover { border-color:#a3ff92; }
 .admin-primary-button:disabled,.admin-secondary-button:disabled { opacity:.6; cursor:wait; }
